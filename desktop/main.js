@@ -211,7 +211,17 @@ function createWindow(unseen = false) {
    event.preventDefault();
   }
  });
- win.loadFile(path.join(ROOT, 'index.html'));
+ // The page is asked for again until it has come. When the app stands still for long at its start (macOS asking for
+ // the keychain before the saved keys can be read), Chromium ends its network service; a page asked for just then
+ // never comes and no failure is told, and the window stays empty.
+ const page = path.join(ROOT, 'index.html');
+ let arrived = false;
+ win.webContents.once('did-navigate', () => { arrived = true; });
+ const again = setInterval(() => {
+  if (arrived || win.isDestroyed()) { clearInterval(again); return; }
+  win.loadFile(page).catch(() => {});
+ }, 4000);
+ win.loadFile(page).catch(() => {});
  return win;
 }
 
