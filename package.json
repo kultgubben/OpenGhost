@@ -53,6 +53,7 @@
       "!images/**",
       "!site/**",
       "!tests/**",
+      "!scripts/**",
       "!.github/**",
       "!**/*.md"
     ],
@@ -71,6 +72,7 @@
       "artifactName": "OpenGhost-${version}-Setup.exe",
       "uninstallDisplayName": "OpenGhost"
     },
+    "afterSign": "scripts/local-sign.cjs",
     "mac": {
       "target": "dmg",
       "icon": "desktop/icon.png",
