@@ -516,6 +516,9 @@ function setup({ fromApp }) {
   },
   write(list) {
    const target = file(), temp = `${target}.tmp`, text = JSON.stringify(list);
+   // No servers, no file: reading an encrypted file at the start asks the system's keychain, which can stop the app
+   // on a question to the user before any window is there. Nobody without a server should meet that.
+   if (!list.length) { try { fs.rmSync(target, { force: true }); } catch {} return; }
    try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(temp, encrypted() ? safeStorage.encryptString(text) : text, { mode: 0o600 });
