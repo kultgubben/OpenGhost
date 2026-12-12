@@ -25,6 +25,7 @@ const WORDS = {
  ru: { copy: 'Скопировать', copied: 'Скопировано', from: 'оригинал', natural: 'Естественнее' },
  uk: { copy: 'Скопіювати', copied: 'Скопійовано', from: 'оригінал', natural: 'Природніше' },
  en: { copy: 'Copy', copied: 'Copied', from: 'original', natural: 'More natural' },
+ sv: { copy: 'Kopiera', copied: 'Kopierat', from: 'original', natural: 'Mer naturligt' },
  it: { copy: 'Copia', copied: 'Copiato', from: 'originale', natural: 'Più naturale' },
  fr: { copy: 'Copier', copied: 'Copié', from: 'original', natural: 'Plus naturel' },
  pt: { copy: 'Copiar', copied: 'Copiado', from: 'original', natural: 'Mais natural' },

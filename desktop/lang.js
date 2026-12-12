@@ -15,6 +15,13 @@ const STRINGS = {
   'menu.back': 'Back', 'menu.forward': 'Forward', 'menu.reload': 'Reload', 'menu.inspect': 'Inspect',
   'cal.now': 'Now', 'cal.in': 'In {n} min', 'cal.inHours': 'In {n} h', 'cal.today': 'Today', 'cal.tomorrow': 'Tomorrow', 'cal.allDay': 'All day',
  },
+ sv: {
+  'tray.open': 'Öppna OpenGhost', 'tray.quick': 'Snabbchatt', 'tray.quit': 'Avsluta OpenGhost',
+  'menu.openLink': 'Öppna länk i ny flik', 'menu.copyLink': 'Kopiera länkadress', 'menu.openImage': 'Öppna bild i ny flik', 'menu.copyImage': 'Kopiera bild',
+  'menu.cut': 'Klipp ut', 'menu.copy': 'Kopiera', 'menu.paste': 'Klistra in', 'menu.selectAll': 'Markera allt',
+  'menu.back': 'Bakåt', 'menu.forward': 'Framåt', 'menu.reload': 'Läs in igen', 'menu.inspect': 'Granska',
+  'cal.now': 'Nu', 'cal.in': 'Om {n} min', 'cal.inHours': 'Om {n} h', 'cal.today': 'I dag', 'cal.tomorrow': 'I morgon', 'cal.allDay': 'Hela dagen',
+ },
  it: {
   'tray.open': 'Apri OpenGhost', 'tray.quick': 'Chat rapida', 'tray.quit': 'Esci da OpenGhost',
   'menu.openLink': 'Apri link in una nuova scheda', 'menu.copyLink': 'Copia indirizzo del link', 'menu.openImage': 'Apri immagine in una nuova scheda', 'menu.copyImage': 'Copia immagine',

@@ -80,6 +80,27 @@ const WORDS = {
   of: '{n} of {all}', retry: 'Fix it', running: 'running', passedStep: 'passed', failed: 'failed', waiting: 'waiting',
   choose: 'Choose', votes: '{n} votes',
  },
+ sv: {
+  pause: 'Pausa', resume: 'Fortsätt', reset: 'Nollställ', plusMinute: '+1 min', done: 'Klar', ringsAt: 'ringer {time}', rang: 'tiden gick ut {time}',
+  start: 'Starta', stop: 'Stoppa', lap: 'Varv', laps: 'Varv', best: 'bäst', worst: 'sämst',
+  days: 'd', hours: 'h', minutes: 'min', seconds: 's', passed: 'har gått', left: 'kvar',
+  shift: 'Flytta tiden', now: 'nu', later: 'om {n} h', earlier: 'för {n} h sedan',
+  people: 'Personer', tip: 'Dricks', perPerson: 'var', total: 'totalt', tipOf: 'dricks {sum}',
+  over: 'över budget', leftOf: '{left} kvar av {budget}', overBy: '{sum} över budget', budget: 'budget {sum}', perUnit: '{sum} per {unit}',
+  low: 'lägst', high: 'högst', usual: 'vanligt', cheaper: 'Nu {p}% under det vanliga', dearer: 'Nu {p}% över det vanliga', same: 'Nu det vanliga priset',
+  each: 'per person', amount: 'Belopp', term: 'Löptid', rate: 'Ränta', years: 'år', monthly: 'i månaden', overpay: 'ränta {sum}', body: 'lån', interest: 'ränta',
+  month: 'Månad', year: 'År', perMonth: '{sum} i månaden', save: 'spara {p}%', chosen: 'Valt',
+  oneWay: 'Enkel resa', roundTrip: 'Tur och retur', depart: 'Avresa', arrive: 'framme {time}', fuel: 'bränsle ≈ {sum}', fuelL: 'bränsle ≈ {l} l',
+  inAir: 'i luften', landed: 'har landat', boarding: 'ombordstigning', gate: 'gate', terminal: 'terminal', theirTime: 'lokal tid',
+  copy: 'Kopiera nummer', copied: 'Kopierat', eta: 'väntas {when}', history: 'Historik',
+  inMin: 'om {n} min', km: 'km', nowGo: 'avgår', next: 'nästa',
+  servings: 'Portioner', kcal: 'kcal', protein: 'protein', fat: 'fett', carbs: 'kolhydrater', eaten: '{n} av {goal} ätet',
+  sets: '{done} av {all} set', rest: 'vila {s} s',
+  normal: 'normalt {lo}–{hi}', notAdvice: 'Inte investeringsråd', windKmh: 'vind {v} km/h',
+  share: '{p}% av utgifterna', spent: 'spenderat {sum}', budgetLeft: '{sum} kvar', budgetOver: '{sum} över',
+  of: '{n} av {all}', retry: 'Åtgärda', running: 'körs', passedStep: 'godkänd', failed: 'misslyckades', waiting: 'väntar',
+  choose: 'Välj', votes: '{n} röster',
+ },
  it: {
   pause: 'Pausa', resume: 'Riprendi', reset: 'Azzera', plusMinute: '+1 min', done: 'Fatto', ringsAt: 'suona alle {time}', rang: 'tempo scaduto alle {time}',
   start: 'Avvia', stop: 'Ferma', lap: 'Giro', laps: 'Giri', best: 'migliore', worst: 'peggiore',
@@ -274,7 +295,7 @@ function settle(messages) {
 
 
 const lang = () => (window.I18n?.lang && WORDS[I18n.lang] ? I18n.lang : 'en');
-const locale = () => ({ ru: 'ru-RU', uk: 'uk-UA', it: 'it-IT', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN' }[window.I18n?.lang] || 'en-US');
+const locale = () => ({ ru: 'ru-RU', uk: 'uk-UA', sv: 'sv-SE', it: 'it-IT', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN' }[window.I18n?.lang] || 'en-US');
 const say = (key, vars = {}) => String(WORDS[lang()][key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
