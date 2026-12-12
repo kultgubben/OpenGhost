@@ -32,6 +32,8 @@ function executable(file, platform) {
 
 // Finds the official `copilot` CLI binary across PATH and standard OS install directories.
 function findCli({ customPath = '', env = process.env, platform = process.platform, home = os.homedir(), exists = executable } = {}) {
+ // The platform asked about has its own way to write a path, whatever computer this runs on.
+ const paths = platform === 'win32' ? path.win32 : path.posix;
  const candidates = [];
  const push = file => { if (file && !candidates.includes(file)) candidates.push(file); };
  if (customPath) push(customPath.trim());
@@ -39,27 +41,27 @@ function findCli({ customPath = '', env = process.env, platform = process.platfo
  const names = platform === 'win32' ? ['copilot.exe', 'copilot.cmd', 'copilot.bat', 'copilot'] : ['copilot'];
  const pathEnv = env.PATH || env.Path || '';
  for (const dir of pathEnv.split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
-  for (const name of names) push(path.join(dir, name));
+  for (const name of names) push(paths.join(dir, name));
  }
  if (platform === 'win32') {
-  const localApp = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-  const appData = env.APPDATA || path.join(home, 'AppData', 'Roaming');
+  const localApp = env.LOCALAPPDATA || paths.join(home, 'AppData', 'Local');
+  const appData = env.APPDATA || paths.join(home, 'AppData', 'Roaming');
   const progFiles = env.ProgramFiles || env.PROGRAMFILES || 'C:\\Program Files';
-  push(path.join(localApp, 'Microsoft', 'WinGet', 'Links', 'copilot.exe'));
-  push(path.join(appData, 'npm', 'copilot.cmd'));
-  push(path.join(home, '.local', 'bin', 'copilot.exe'));
-  push(path.join(home, '.copilot', 'bin', 'copilot.exe'));
-  push(path.join(progFiles, 'GitHub Copilot CLI', 'copilot.exe'));
+  push(paths.join(localApp, 'Microsoft', 'WinGet', 'Links', 'copilot.exe'));
+  push(paths.join(appData, 'npm', 'copilot.cmd'));
+  push(paths.join(home, '.local', 'bin', 'copilot.exe'));
+  push(paths.join(home, '.copilot', 'bin', 'copilot.exe'));
+  push(paths.join(progFiles, 'GitHub Copilot CLI', 'copilot.exe'));
  } else if (platform === 'darwin') {
   push('/opt/homebrew/bin/copilot');
   push('/usr/local/bin/copilot');
-  push(path.join(home, '.local', 'bin', 'copilot'));
-  push(path.join(home, '.npm-global', 'bin', 'copilot'));
+  push(paths.join(home, '.local', 'bin', 'copilot'));
+  push(paths.join(home, '.npm-global', 'bin', 'copilot'));
  } else {
   push('/usr/local/bin/copilot');
   push('/usr/bin/copilot');
-  push(path.join(home, '.local', 'bin', 'copilot'));
-  push(path.join(home, '.npm-global', 'bin', 'copilot'));
+  push(paths.join(home, '.local', 'bin', 'copilot'));
+  push(paths.join(home, '.npm-global', 'bin', 'copilot'));
  }
  return candidates.find(file => exists(file, platform)) || '';
 }

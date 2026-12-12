@@ -192,10 +192,16 @@ function resolvePath(cwd, file) {
 }
 
 // A chat without a project folder keeps to its own folder among the chats: another such chat's folder is not its own.
+// A link in the chat's folder that leads into another chat's folder is followed first: where the file really is counts.
 function ownChat(cwd, full) {
- if (!inChats(cwd) || !inChats(full)) return true;
- const own = path.join(CHATS, path.relative(CHATS, cwd).split(path.sep)[0]), rest = path.relative(own, full);
- return !rest.startsWith('..') && !path.isAbsolute(rest);
+ const kept = (chats, dir, file) => {
+  const inside = at => { const rest = path.relative(chats, at); return !!rest && !rest.startsWith('..') && !path.isAbsolute(rest); };
+  if (!inside(dir) || !inside(file)) return true;
+  const own = path.join(chats, path.relative(chats, dir).split(path.sep)[0]), rest = path.relative(own, file);
+  return !rest.startsWith('..') && !path.isAbsolute(rest);
+ };
+ if (!kept(CHATS, cwd, full)) return false;
+ try { return kept(physical(CHATS), physical(cwd), physical(full)); } catch { return false; }
 }
 
 function explain(error, file = '') {
