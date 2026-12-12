@@ -50,6 +50,9 @@ window.Mcp = {
  update: (id, patch) => bridge ? bridge.update(id, patch) : Promise.resolve(false),
  remove: id => bridge ? bridge.remove(id) : Promise.resolve(false),
  restart: id => bridge ? bridge.restart(id) : Promise.resolve(false),
+ // Signing in to a server on the net happens in the user's browser; '' when it is done, else what went wrong.
+ signIn: id => bridge ? bridge.signIn(id) : Promise.resolve('Signing in is only possible in the desktop app'),
+ signOut: id => bridge ? bridge.signOut(id) : Promise.resolve(false),
  onChange(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);

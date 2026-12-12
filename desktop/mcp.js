@@ -4,15 +4,19 @@
 // here and spoken to over its input and output, or an address spoken to over HTTP. The list is kept encrypted like the
 // API keys, since a server's environment and headers hold tokens. The agent sees a server's tool as
 // mcp__<server>__<tool>, and every call of one asks the user first unless the chat has full access (agent-tools.js).
-// Not here: signing in to a server through OAuth, and a server's resources, prompts and requests to the model.
+// A server on the net that asks to sign in is signed in to through OAuth in the user's own browser (mcp-oauth.js); the
+// token is kept with the server and sent to it alone. Not here: a server's resources, prompts and requests to the model.
 const fs = require('node:fs');
 const path = require('node:path');
+const OAuth = require('./mcp-oauth');
 
 const PROTOCOL = '2025-06-18';
 const CLIENT = { name: 'OpenGhost', version: '1' };
 // servers: how many are kept; tools: how many of one server the agent is given; name: a tool's name as models take it;
 // about: a tool's description; text: an answer's length; start and call: how long a server has, in milliseconds.
-const LIMITS = { servers: 20, tools: 100, name: 64, about: 2000, text: 40000, start: 30000, call: 120000, pages: 20 };
+const LIMITS = { servers: 20, tools: 100, name: 64, about: 2000, text: 40000, start: 30000, call: 120000, pages: 20, signIn: 300000, early: 60000, pictures: 8, picture: 8000000 };
+// The pictures a model can look at. Others, and sounds, are named in the text only.
+const PICTURES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const PREFIX = 'mcp__';
 
 const slug = text => String(text || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
@@ -40,7 +44,18 @@ function words(line) {
 }
 
 // One server as it is kept, or null when it names nothing to start or to reach.
-function clean(given, id = '') {
+const text = (value, max = 4000) => typeof value === 'string' ? value.slice(0, max) : '';
+// A sign-in as it is kept with its server: where it was made, the app's name there, and the tokens.
+function kept(auth) {
+ if (!auth || typeof auth !== 'object' || !text(auth.token) || !text(auth.client)) return null;
+ return {
+  issuer: text(auth.issuer), token: text(auth.token), resource: text(auth.resource), redirect: text(auth.redirect), client: text(auth.client), secret: text(auth.secret),
+  access: text(auth.access, 20000), refresh: text(auth.refresh, 20000), expires: Number.isFinite(auth.expires) ? auth.expires : 0,
+ };
+}
+
+// `own`: read from the app's own list, where a sign-in may be kept. What is typed or pasted brings none.
+function clean(given, id = '', own = false) {
  if (!given || typeof given !== 'object') return null;
  const name = slug(given.name).slice(0, 24);
  const on = given.on !== false && given.disabled !== true;
@@ -49,7 +64,10 @@ function clean(given, id = '') {
   let at;
   try { at = new URL(url); } catch { return null; }
   if (!/^https?:$/.test(at.protocol)) return null;
-  return { id: String(given.id || id), name: name || slug(at.hostname.replace(/^(www|mcp|api)\./, '').split('.')[0]).slice(0, 24) || 'server', on, kind: 'http', url: at.href, headers: pairs(given.headers) };
+  return { id: String(given.id || id), name: name || slug(at.hostname.replace(/^(www|mcp|api)\./, '').split('.')[0]).slice(0, 24) || 'server', on, kind: 'http', url: at.href, headers: pairs(given.headers),
+   ...(text(given.oauth?.clientId || given.oauth?.client_id) ? { oauth: { clientId: text(given.oauth.clientId || given.oauth.client_id), clientSecret: text(given.oauth.clientSecret || given.oauth.client_secret) } } : {}),
+   ...(own && kept(given.auth) ? { auth: kept(given.auth) } : {}),
+  };
  }
  const line = typeof given.command === 'string' ? given.command.trim() : '';
  if (!line) return null;
@@ -105,11 +123,18 @@ function schema(given) {
  return { ...rest, type: 'object', properties: rest.properties && typeof rest.properties === 'object' ? rest.properties : {} };
 }
 
-// What a tool answered, as text for the agent. Pictures and sounds are named, not carried.
-function answer(result) {
+// What a tool answered, as text for the agent. Its pictures follow the text, as the app's own tools hand theirs:
+// `{ text, images }`. A sound, a picture of a kind models don't read, one too large and those past the eighth are named only.
+function answer(result, from = 'the tool') {
  const parts = [];
+ const images = [];
  for (const item of Array.isArray(result?.content) ? result.content : []) {
   if (item?.type === 'text') parts.push(String(item.text ?? ''));
+  else if (item?.type === 'image' && PICTURES.has(item.mimeType) && typeof item.data === 'string' && item.data.length <= LIMITS.picture
+   && images.length < LIMITS.pictures && /^[A-Za-z0-9+/]+={0,2}$/.test(item.data)) {
+   images.push({ label: `Picture ${images.length + 1} from ${from}`, url: `data:${item.mimeType};base64,${item.data}` });
+   parts.push(`[image: ${item.mimeType}, it follows as picture ${images.length}]`);
+  }
   else if (item?.type === 'image' || item?.type === 'audio') parts.push(`[${item.type}${item.mimeType ? `: ${item.mimeType}` : ''}, not shown]`);
   else if (item?.type === 'resource') parts.push(typeof item.resource?.text === 'string' ? item.resource.text : `[resource: ${item.resource?.uri || ''}]`);
   else if (item?.type === 'resource_link') parts.push(`[${item.name || 'resource'}: ${item.uri || ''}]`);
@@ -118,7 +143,8 @@ function answer(result) {
  if (!text && result?.structuredContent !== undefined) text = JSON.stringify(result.structuredContent, null, 1);
  if (!text) text = result?.isError ? 'The tool failed and said nothing.' : 'Done. The tool returned nothing.';
  if (text.length > LIMITS.text) text = `${text.slice(0, LIMITS.text)}\n\n[… ${text.length - LIMITS.text} characters omitted …]`;
- return result?.isError && !/^error\b/i.test(text) ? `Error: ${text}` : text;
+ if (result?.isError && !/^error\b/i.test(text)) text = `Error: ${text}`;
+ return images.length ? { text, images } : text;
 }
 
 const failure = error => new Error(typeof error?.message === 'string' ? error.message : 'The server refused the request');
@@ -238,10 +264,14 @@ class Stdio extends Wire {
 
 // An address (Streamable HTTP): each message is posted, and the answer comes back at once or as a stream of events.
 class Http extends Wire {
- constructor(server, { fetch }) {
+ // auth: { now() (the token there is), fresh() (a promise of one that has not run out), renew() (a promise: whether a new one came) }.
+ constructor(server, { fetch, auth = null }) {
   super();
   this.server = server;
   this.fetch = fetch;
+  this.auth = auth;
+  // A token of the user's own under Headers goes before the app's.
+  this.own = Object.keys(server.headers || {}).some(name => name.toLowerCase() === 'authorization');
   this.session = '';
   this.version = '';
   this.stops = new Set();
@@ -252,22 +282,35 @@ class Http extends Wire {
   const stop = new AbortController();
   this.stops.add(stop);
   try {
-   const response = await this.fetch(this.server.url, {
-    method: 'POST',
-    headers: {
-     ...this.server.headers, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
-     ...(this.session ? { 'Mcp-Session-Id': this.session } : {}), ...(this.version ? { 'MCP-Protocol-Version': this.version } : {}),
-    },
-    body: JSON.stringify(message),
-    signal: stop.signal,
-   });
+   const post = async () => {
+    const token = this.own ? '' : await this.auth?.fresh() || '';
+    return this.fetch(this.server.url, {
+     method: 'POST',
+     headers: {
+      ...this.server.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+      ...(this.session ? { 'Mcp-Session-Id': this.session } : {}), ...(this.version ? { 'MCP-Protocol-Version': this.version } : {}),
+     },
+     body: JSON.stringify(message),
+     signal: stop.signal,
+    });
+   };
+   let response = await post();
+   // A token the server no longer takes is renewed once, and the message goes again.
+   if (response.status === 401 && !this.own && this.auth?.now() && await this.auth.renew()) {
+    await response.body?.cancel().catch(() => {});
+    response = await post();
+   }
    const session = response.headers.get('mcp-session-id');
    if (session) this.session = session;
    if (!response.ok) {
     await response.body?.cancel().catch(() => {});
-    const why = response.status === 401 || response.status === 403 ? 'The server asks to sign in: add its token under Headers'
-     : response.status === 404 ? 'There is no MCP server at this address' : `The server answered ${response.status}`;
-    throw new Error(why);
+    if (response.status === 401) {
+     if (this.own) throw new Error('The server does not take the token under Headers');
+     const error = new Error('The server asks to sign in');
+     error.signIn = { hint: response.headers.get('www-authenticate') || '' };
+     throw error;
+    }
+    throw new Error(response.status === 403 ? 'The server does not allow this' : response.status === 404 ? 'There is no MCP server at this address' : `The server answered ${response.status}`);
    }
    const kind = response.headers.get('content-type') || '';
    if (kind.includes('text/event-stream')) await this.events(response);
@@ -300,7 +343,7 @@ class Http extends Wire {
   this.fail(this.closed);
   for (const stop of this.stops) stop.abort();
   if (this.session) {
-   Promise.resolve(this.fetch(this.server.url, { method: 'DELETE', headers: { ...this.server.headers, 'Mcp-Session-Id': this.session } })).then(response => response.body?.cancel(), () => {}).catch(() => {});
+   Promise.resolve(this.fetch(this.server.url, { method: 'DELETE', headers: { ...this.server.headers, ...(!this.own && this.auth?.now() ? { Authorization: `Bearer ${this.auth.now()}` } : {}), 'Mcp-Session-Id': this.session } })).then(response => response.body?.cancel(), () => {}).catch(() => {});
   }
  }
 }
@@ -323,12 +366,17 @@ async function greet(wire) {
 }
 
 // host: { read() (the kept list), write(list), spawn, fetch, env() (a promise of the environment programs start in),
-// changed(view), log(text) }.
+// changed(view), log(text), open(url) (in the user's browser), listen(redirect) (a promise of { redirect, wait(state,
+// signal), close() }: this computer's door for the browser to come back through), now() }.
 function create(host) {
  let servers = [];
- const live = new Map(); // id → { state: 'starting' | 'ready' | 'error', error, wire, tools, ready (a promise) }
+ // state: 'starting' | 'ready' | 'error' | 'signin' (the server asks to sign in) | 'signing' (the user is in the browser)
+ const live = new Map(); // id → { state, error, wire, tools, ready (a promise), hint (what the server's 401 said) }
+ const renewing = new Map(); // id → a promise of whether a new token came
+ const signing = new Map(); // id → what stops a sign-in under way
+ const now = host.now || (() => Date.now());
  const calls = new Map();
- let names = new Map(); // the agent's name of a tool → { id, tool }
+ let names = new Map(); // the agent's name of a tool → { id, tool, from }
  const log = host.log || (() => {});
 
  function view() {
@@ -337,11 +385,13 @@ function create(host) {
    const at = live.get(server.id);
    const tools = server.on && at?.state === 'ready' ? at.tools.map(tool => {
     const name = toolName(server.name, tool.name, taken);
-    next.set(name, { id: server.id, tool: tool.name });
     const title = typeof tool.title === 'string' && tool.title ? tool.title : typeof tool.annotations?.title === 'string' ? tool.annotations.title : '';
+    next.set(name, { id: server.id, tool: tool.name, from: `${title || tool.name} (${server.name})` });
     return { name, tool: tool.name, title, description: String(tool.description || title || tool.name).slice(0, LIMITS.about), parameters: schema(tool.inputSchema) };
    }) : [];
-   return { ...server, state: !server.on ? 'off' : at?.state || 'starting', error: at?.state === 'error' ? at.error : '', tools };
+   // The tokens stay here: the window is told only whether there is a sign-in.
+   const { auth, oauth, ...shown } = server;
+   return { ...shown, signedIn: !!auth?.access, state: !server.on ? 'off' : at?.state || 'starting', error: at?.state === 'error' || at?.state === 'signin' ? at.error : '', tools };
   });
   names = next;
   return list;
@@ -352,7 +402,41 @@ function create(host) {
   const at = live.get(id);
   live.delete(id);
   at?.wire?.close();
+  signing.get(id)?.abort();
  }
+
+ const found = auth => ({ issuer: auth.issuer, token: auth.token, resource: auth.resource });
+ // One new token for a server at a time, however many messages wait for it. A plain no ends the sign-in.
+ function renew(id) {
+  const server = servers.find(item => item.id === id);
+  if (!server?.auth?.refresh) return Promise.resolve(false);
+  if (!renewing.has(id)) {
+   const { auth } = server;
+   renewing.set(id, OAuth.renew(found(auth), { id: auth.client, secret: auth.secret }, auth.refresh, host.fetch, now()).then(next => {
+    if (server.auth !== auth) return false;
+    server.auth = { ...auth, ...next };
+    host.write(servers);
+    return true;
+   }, error => {
+    log(`MCP: ${server.name}: ${error.message}`);
+    if (error.refused && server.auth === auth) { server.auth = { ...auth, access: '', refresh: '', expires: 0 }; host.write(servers); }
+    return false;
+   }).finally(() => renewing.delete(id)));
+  }
+  return renewing.get(id);
+ }
+ const authOf = id => {
+  const auth = () => servers.find(item => item.id === id)?.auth;
+  return {
+   now: () => auth()?.access || '',
+   async fresh() {
+    const at = auth();
+    if (at?.access && at.refresh && at.expires && at.expires - now() < LIMITS.early) await renew(id);
+    return auth()?.access || '';
+   },
+   renew: () => renew(id),
+  };
+ };
 
  function start(server) {
   stop(server.id);
@@ -362,15 +446,17 @@ function create(host) {
   const mine = () => live.get(server.id) === at;
   const broke = error => {
    if (!mine()) return;
-   at.state = 'error';
-   at.error = error.message;
+   // Asking to sign in is a state of its own, not a fault: the row says it and offers the way.
+   at.state = error.signIn ? 'signin' : 'error';
+   at.hint = error.signIn?.hint || '';
+   at.error = error.signIn ? '' : error.message;
    at.wire?.close();
    log(`MCP: ${server.name}: ${error.message}`);
    tell();
   };
   at.ready = (async () => {
    try {
-    at.wire = server.kind === 'http' ? new Http(server, { fetch: host.fetch }) : new Stdio(server, { spawn: host.spawn, env: await host.env(), onClose: broke });
+    at.wire = server.kind === 'http' ? new Http(server, { fetch: host.fetch, auth: authOf(server.id) }) : new Stdio(server, { spawn: host.spawn, env: await host.env(), onClose: broke });
     if (!mine()) { at.wire.close(); return; }
     const tools = await greet(at.wire);
     if (!mine()) return;
@@ -394,7 +480,7 @@ function create(host) {
   // Reads the kept list and starts every server that is on.
   load() {
    const taken = new Set();
-   servers = (Array.isArray(host.read()) ? host.read() : []).map((item, i) => clean(item, `s${i}`)).filter(Boolean).slice(0, LIMITS.servers);
+   servers = (list => (Array.isArray(list) ? list : []).map((item, i) => clean(item, `s${i}`, true)))(host.read()).filter(Boolean).slice(0, LIMITS.servers);
    for (const server of servers) server.name = unique(server.name, taken);
    return Promise.all(servers.map(start));
   },
@@ -423,7 +509,8 @@ function create(host) {
     const [parsed] = parse(patch.target);
     if (!parsed) return false;
     const { name, id: _, on, ...rest } = parsed;
-    next = { id: old.id, name: old.name, on: old.on, ...rest, ...(rest.kind === 'http' ? { headers: old.headers || {} } : { env: old.env || {} }) };
+    // A sign-in belongs to the address it was made for.
+    next = { id: old.id, name: old.name, on: old.on, ...rest, ...(rest.kind === 'http' ? { headers: old.headers || {} } : { env: old.env || {} }), ...(rest.kind === 'http' && rest.url === old.url && old.auth ? { auth: old.auth } : {}), ...(rest.kind === 'http' && !rest.oauth && old.oauth ? { oauth: old.oauth } : {}) };
    }
    if (typeof patch.secrets === 'string') next[next.kind === 'http' ? 'headers' : 'env'] = lines(patch.secrets);
    if (typeof patch.on === 'boolean') next.on = patch.on;
@@ -439,6 +526,64 @@ function create(host) {
    servers = servers.filter(server => server.id !== id);
    stop(id);
    keep();
+   return true;
+  },
+  // Signs in to a server on the net in the user's browser. Answers '' when it is done, else what went wrong.
+  async signIn(id) {
+   const server = servers.find(item => item.id === id);
+   if (!server || server.kind !== 'http' || !server.on) return 'This server is not one to sign in to';
+   if (!host.listen || !host.open) return 'Signing in is only possible in the desktop app';
+   const hint = live.get(id)?.hint || '';
+   stop(id);
+   const stopper = new AbortController();
+   const at = { state: 'signing', error: '', wire: null, tools: [], ready: null, hint };
+   live.set(id, at);
+   signing.set(id, stopper);
+   tell();
+   let door = null;
+   try {
+    const where = await OAuth.discover(server.url, hint, host.fetch);
+    door = await host.listen(server.auth?.issuer === where.issuer ? server.auth.redirect : '');
+    const old = server.auth;
+    const client = server.oauth?.clientId ? { id: server.oauth.clientId, secret: server.oauth.clientSecret || '' }
+     : old?.client && old.issuer === where.issuer && old.redirect === door.redirect ? { id: old.client, secret: old.secret }
+     : await OAuth.register(where, door.redirect, host.fetch);
+    const go = OAuth.begin(where, client, door.redirect);
+    if (stopper.signal.aborted) throw new Error('Stopped');
+    // The door is watched before the browser is sent off: one that is already signed in comes back at once.
+    const coming = door.wait(go.state, stopper.signal, LIMITS.signIn);
+    coming.catch(() => {});
+    await host.open(go.url);
+    const code = await coming;
+    const tokens = await OAuth.exchange(where, client, door.redirect, code, go.verifier, host.fetch, now());
+    if (live.get(id) !== at || !servers.includes(server)) return 'Stopped';
+    server.auth = { issuer: where.issuer, token: where.token, resource: where.resource, redirect: door.redirect, client: client.id, secret: client.secret, ...tokens };
+    signing.delete(id);
+    keep();
+    await start(server);
+    return '';
+   } catch (error) {
+    if (live.get(id) === at) {
+     signing.delete(id);
+     at.state = 'signin';
+     at.error = stopper.signal.aborted ? '' : error.message;
+     if (at.error) log(`MCP: ${server.name}: ${error.message}`);
+     tell();
+    }
+    return error.message;
+   } finally {
+    door?.close();
+   }
+  },
+  // Forgets a sign-in. The server is asked again and will say that it wants one.
+  signOut(id) {
+   const server = servers.find(item => item.id === id);
+   if (!server) return false;
+   if (live.get(id)?.state === 'signing') { signing.get(id)?.abort(); return true; }
+   if (!server.auth) return false;
+   delete server.auth;
+   keep();
+   start(server);
    return true;
   },
   restart(id) {
@@ -461,8 +606,17 @@ function create(host) {
    const stopper = new AbortController();
    calls.set(callId, stopper);
    try {
-    return answer(await at.wire.request('tools/call', { name: found.tool, arguments: args && typeof args === 'object' ? args : {} }, { signal: stopper.signal }));
+    return answer(await at.wire.request('tools/call', { name: found.tool, arguments: args && typeof args === 'object' ? args : {} }, { signal: stopper.signal }), found.from);
    } catch (error) {
+    // A sign-in that ran out and could not be renewed: the server waits for the user, and the agent is told so.
+    if (error.signIn && live.get(server.id) === at) {
+     at.state = 'signin';
+     at.hint = error.signIn.hint;
+     at.error = '';
+     at.wire?.close();
+     tell();
+     return `Error: the MCP server “${server.name}” asks the user to sign in again, in Settings → MCP`;
+    }
     return `Error: ${error.message}`;
    } finally {
     calls.delete(callId);
@@ -501,8 +655,47 @@ function shellPath(spawn) {
  });
 }
 
+const BACK = text => `<!doctype html><meta charset="utf-8"><title>OpenGhost</title><body style="font:16px system-ui;margin:20vh auto;max-width:28em;text-align:center;color:#333">${text}</body>`;
+
+// This computer's door for the browser to come back through after a sign-in: it listens on this computer alone, at the
+// port of the last sign-in when that is free (the app is registered with that address), and takes one answer that
+// carries the sign-in's own `state`. Anything else that knocks is turned away.
+function listen(http, kept) {
+ const port = (() => { try { const at = new URL(kept); return at.hostname === '127.0.0.1' ? Number(at.port) || 0 : 0; } catch { return 0; } })();
+ return new Promise((resolve, reject) => {
+  let taker = null;
+  const server = http.createServer((request, response) => {
+   const at = new URL(request.url, 'http://127.0.0.1');
+   const mine = request.method === 'GET' && at.pathname === '/callback' && taker && at.searchParams.get('state') === taker.state;
+   response.writeHead(mine ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+   if (!mine) { response.end(BACK('Nothing here.')); return; }
+   const code = at.searchParams.get('code'), refused = at.searchParams.get('error');
+   response.end(BACK(code ? 'Signed in. You can close this tab and go back to OpenGhost.' : 'The sign-in was not completed. You can close this tab.'));
+   const { done } = taker;
+   taker = null;
+   done(code ? null : new Error(refused === 'access_denied' ? 'The sign-in was declined' : `The sign-in service answered: ${String(at.searchParams.get('error_description') || refused || 'no code').slice(0, 200)}`), code);
+  });
+  const door = () => ({
+   redirect: `http://127.0.0.1:${server.address().port}/callback`,
+   wait: (state, signal, limit) => new Promise((ok, no) => {
+    const end = (error, code) => { clearTimeout(timer); signal?.removeEventListener('abort', stop); taker = null; error ? no(error) : ok(code); };
+    const stop = () => end(new Error('Stopped'));
+    const timer = setTimeout(() => end(new Error('Nobody signed in')), limit);
+    taker = { state, done: end };
+    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
+   }),
+   close: () => { try { server.close(); server.closeAllConnections?.(); } catch {} },
+  });
+  server.once('listening', () => resolve(door()));
+  // The port of last time is taken: any free one will do, and the app registers itself anew.
+  server.once('error', error => { if (port && error.code === 'EADDRINUSE') { server.once('error', reject); server.listen(0, '127.0.0.1'); } else reject(error); });
+  server.listen(port, '127.0.0.1');
+ });
+}
+
 function setup({ fromApp }) {
- const { app, ipcMain, net, safeStorage, BrowserWindow } = require('electron');
+ const { app, ipcMain, net, safeStorage, shell, BrowserWindow } = require('electron');
+ const http = require('node:http');
  const { spawn } = require('node:child_process');
  const file = () => path.join(app.getPath('userData'), 'store', 'auth', 'mcp.bin');
  const encrypted = () => safeStorage.isEncryptionAvailable();
@@ -534,11 +727,15 @@ function setup({ fromApp }) {
   }),
   changed: view => { for (const each of BrowserWindow.getAllWindows()) if (!each.isDestroyed()) each.webContents.send('mcp:changed', view); },
   log: text => console.log(text),
+  open: url => OAuth.allowed(url) || /^http:/.test(url) ? shell.openExternal(url) : Promise.reject(new Error('Not an address to open')),
+  listen: kept => listen(http, kept),
  });
  ipcMain.handle('mcp:list', event => fromApp(event) ? core.view() : []);
  ipcMain.handle('mcp:add', (event, text) => fromApp(event) ? core.add(String(text || '')) : 0);
  ipcMain.handle('mcp:update', (event, id, patch) => fromApp(event) && core.update(String(id || ''), patch));
  ipcMain.handle('mcp:remove', (event, id) => fromApp(event) && core.remove(String(id || '')));
+ ipcMain.handle('mcp:signin', (event, id) => fromApp(event) ? core.signIn(String(id || '')) : 'Not allowed');
+ ipcMain.handle('mcp:signout', (event, id) => fromApp(event) && core.signOut(String(id || '')));
  ipcMain.handle('mcp:restart', (event, id) => fromApp(event) ? core.restart(String(id || '')) : false);
  ipcMain.handle('mcp:call', (event, callId, name, args) => fromApp(event) ? core.call(String(callId || ''), String(name || ''), args) : 'Error: not allowed');
  ipcMain.handle('mcp:cancel', (event, callId) => { if (fromApp(event)) core.cancel(String(callId || '')); });
@@ -547,4 +744,4 @@ function setup({ fromApp }) {
  return core;
 }
 
-module.exports = { setup, create, parse, clean, words, lines, toolName, schema, answer, PREFIX, LIMITS };
+module.exports = { setup, create, listen, parse, clean, words, lines, toolName, schema, answer, PREFIX, LIMITS };

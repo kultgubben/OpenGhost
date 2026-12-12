@@ -34,6 +34,7 @@
 .mcp-empty[hidden],
 .mcp-error[hidden],
 .mcp-restart[hidden],
+.mcp-sign[hidden],
 .mcp-tools[hidden] {
   display: none;
 }
@@ -88,6 +89,8 @@
 }
 
 .mcp-row[data-state="ready"] .mcp-state::before,
+.mcp-row[data-state="signin"] .mcp-state::before,
+.mcp-row[data-state="signing"] .mcp-state::before,
 .mcp-row[data-state="error"] .mcp-state::before {
   content: "";
   display: inline-block;
@@ -102,6 +105,12 @@
   background: #d9534f;
 }
 
+.mcp-row[data-state="signin"] .mcp-state::before,
+.mcp-row[data-state="signing"] .mcp-state::before {
+  background: #e0a030;
+}
+
+.mcp-row .mcp-sign,
 .mcp-row .mcp-restart {
   height: 28px;
   padding: 0 12px;

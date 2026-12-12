@@ -2,7 +2,7 @@
 'use strict';
 
 // Settings → MCP: the user's MCP servers (mcp.js). One is added by a command, an address or pasted JSON; each can be
-// renamed, pointed elsewhere, given an environment or headers, switched off, started anew or removed. Everything saves
+// renamed, pointed elsewhere, given an environment or headers, signed in to, switched off, started anew or removed. Everything saves
 // as it changes, and a row says whether its server runs and which tools it brought.
 const CROSS = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -60,6 +60,8 @@ class McpSettings {
    if (event.target.closest('.mcp-switch')) mcp.update(id, { on: event.target.closest('.mcp-switch').getAttribute('aria-checked') !== 'true' });
    else if (event.target.closest('.mcp-remove')) mcp.remove(id);
    else if (event.target.closest('.mcp-restart')) mcp.restart(id);
+   // One button: sign in when the server asks for it, call it off while the browser is open, sign out afterwards.
+   else if (event.target.closest('.mcp-sign')) (event.target.closest('.mcp-sign').dataset.act === 'in' ? mcp.signIn(id) : mcp.signOut(id));
   });
   // A field saves when it is left, and Enter leaves the one-line ones.
   this.list.addEventListener('change', event => {
@@ -86,6 +88,7 @@ class McpSettings {
     <button type="button" class="memory-switch mcp-switch" role="switch" aria-label="${t('settings.mcp.switch')}"><span class="memory-switch-knob"></span></button>
     <input class="mcp-name" type="text" maxlength="24" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${t('settings.mcp.name')}">
     <span class="mcp-state" aria-live="polite"></span>
+    <button type="button" class="settings-button mcp-sign" hidden></button>
     <button type="button" class="settings-button mcp-restart">${t('settings.mcp.restart')}</button>
     <button type="button" class="general-file-remove mcp-remove" aria-label="${t('settings.mcp.remove')}">${CROSS}</button>
    </div>
@@ -135,6 +138,12 @@ class McpSettings {
    error.hidden = !server.error;
    error.textContent = server.error || '';
    el.querySelector('.mcp-restart').hidden = !server.on;
+   const sign = el.querySelector('.mcp-sign');
+   const act = !server.on || server.kind !== 'http' ? '' : server.state === 'signin' ? 'in' : server.state === 'signing' ? 'stop' : server.signedIn ? 'out' : '';
+   sign.hidden = !act;
+   sign.dataset.act = act;
+   sign.classList.toggle('is-primary', act === 'in');
+   if (act) sign.textContent = I18n.t(`settings.mcp.sign.${act}`);
    const tools = el.querySelector('.mcp-tools');
    tools.hidden = !count;
    const names = el.querySelector('.mcp-tool-list');

@@ -155,6 +155,8 @@ contextBridge.exposeInMainWorld('openghost', {
   update: (id, patch) => ipcRenderer.invoke('mcp:update', id, patch),
   remove: id => ipcRenderer.invoke('mcp:remove', id),
   restart: id => ipcRenderer.invoke('mcp:restart', id),
+  signIn: id => ipcRenderer.invoke('mcp:signin', id),
+  signOut: id => ipcRenderer.invoke('mcp:signout', id),
   call: (callId, name, args) => ipcRenderer.invoke('mcp:call', callId, name, args),
   cancel: callId => ipcRenderer.invoke('mcp:cancel', callId),
   onChange: callback => ipcRenderer.on('mcp:changed', (event, view) => callback(view)),
