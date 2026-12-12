@@ -84,7 +84,7 @@ const RELEASES = {
  },
 };
 const KEY = 'news';
-const RELEASES_URL = 'https://github.com/ANDRETRIPOL/OpenGhost/releases';
+const RELEASES_URL = 'https://github.com/kultgubben/OpenGhost/releases';
 const RISE = { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const STAGGER = 45;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
