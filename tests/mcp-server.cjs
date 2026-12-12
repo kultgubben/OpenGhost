@@ -37,7 +37,7 @@ function take(message) {
   else say({ jsonrpc: '2.0', id, result: { tools: TOOLS.slice(2) } });
  } else if (method === 'tools/call') {
   const { name, arguments: args } = params;
-  if (name === 'echo') say({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: `echo: ${args.text}` }, { type: 'image', data: 'AAAA', mimeType: 'image/png' }] } });
+  if (name === 'echo') say({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: `echo: ${args.text}` }, { type: 'image', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', mimeType: 'image/png' }] } });
   else if (name === 'env') say({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: `${process.env.MCP_TOKEN || ''}|${process.argv.slice(2).join(',')}` }] } });
   else if (name === 'fail') say({ jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text: 'the issue was not found' }] } });
   else if (name === 'pinged') say({ jsonrpc: '2.0', id, result: { structuredContent: { pong, cancelled } } });

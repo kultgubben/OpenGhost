@@ -123,6 +123,18 @@ function schema(given) {
  return { ...rest, type: 'object', properties: rest.properties && typeof rest.properties === 'object' ? rest.properties : {} };
 }
 
+// What kind of picture the data is, read from its first bytes and not from what the server calls it: a model's service
+// refuses a whole request over one picture it cannot read. '' for what is not a picture a model looks at.
+function pictureKind(data) {
+ if (typeof data !== 'string' || data.length < 16 || data.length > LIMITS.picture || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return '';
+ const head = Buffer.from(data.slice(0, 16), 'base64');
+ const kind = head.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47])) ? 'image/png'
+  : head.subarray(0, 3).equals(Buffer.from([0xFF, 0xD8, 0xFF])) ? 'image/jpeg'
+  : head.subarray(0, 4).toString('latin1') === 'GIF8' ? 'image/gif'
+  : head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp' : '';
+ return PICTURES.has(kind) ? kind : '';
+}
+
 // What a tool answered, as text for the agent. Its pictures follow the text, as the app's own tools hand theirs:
 // `{ text, images }`. A sound, a picture of a kind models don't read, one too large and those past the eighth are named only.
 function answer(result, from = 'the tool') {
@@ -130,10 +142,10 @@ function answer(result, from = 'the tool') {
  const images = [];
  for (const item of Array.isArray(result?.content) ? result.content : []) {
   if (item?.type === 'text') parts.push(String(item.text ?? ''));
-  else if (item?.type === 'image' && PICTURES.has(item.mimeType) && typeof item.data === 'string' && item.data.length <= LIMITS.picture
-   && images.length < LIMITS.pictures && /^[A-Za-z0-9+/]+={0,2}$/.test(item.data)) {
-   images.push({ label: `Picture ${images.length + 1} from ${from}`, url: `data:${item.mimeType};base64,${item.data}` });
-   parts.push(`[image: ${item.mimeType}, it follows as picture ${images.length}]`);
+  else if (item?.type === 'image' && images.length < LIMITS.pictures && pictureKind(item.data)) {
+   const kind = pictureKind(item.data);
+   images.push({ label: `Picture ${images.length + 1} from ${from}`, url: `data:${kind};base64,${item.data}` });
+   parts.push(`[image: ${kind}, it follows as picture ${images.length}]`);
   }
   else if (item?.type === 'image' || item?.type === 'audio') parts.push(`[${item.type}${item.mimeType ? `: ${item.mimeType}` : ''}, not shown]`);
   else if (item?.type === 'resource') parts.push(typeof item.resource?.text === 'string' ? item.resource.text : `[resource: ${item.resource?.uri || ''}]`);

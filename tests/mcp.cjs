@@ -11,6 +11,8 @@ const Mcp = require(path.join(root, 'desktop', 'mcp.js'));
 const results = [];
 const check = (name, actual, expected) => results.push({ name, pass: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
 const SERVER = path.join(__dirname, 'mcp-server.cjs');
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
 const plain = value => JSON.parse(JSON.stringify(value));
 const pick = (server, keys) => Object.fromEntries(keys.map(key => [key, server?.[key]]));
 
@@ -36,12 +38,12 @@ check('A schema is always an object, without its dialect', [Mcp.schema({ $schema
 
 // Answers.
 check('Text is joined and what cannot be shown is named', Mcp.answer({ content: [{ type: 'text', text: 'a' }, { type: 'image', mimeType: 'image/tiff', data: 'AAAA' }, { type: 'resource', resource: { uri: 'f', text: 'b' } }, { type: 'resource_link', name: 'n', uri: 'u' }] }), 'a\n[image: image/tiff, not shown]\nb\n[n: u]');
-check('A picture goes with the text for the model to see', Mcp.answer({ content: [{ type: 'text', text: 'a' }, { type: 'image', mimeType: 'image/png', data: 'AAAA' }, { type: 'image', mimeType: 'image/jpeg', data: 'BBBB' }] }, 'Shot (screen)'),
- { text: 'a\n[image: image/png, it follows as picture 1]\n[image: image/jpeg, it follows as picture 2]', images: [{ label: 'Picture 1 from Shot (screen)', url: 'data:image/png;base64,AAAA' }, { label: 'Picture 2 from Shot (screen)', url: 'data:image/jpeg;base64,BBBB' }] });
-check('A picture that is not base64, a sound and the ninth picture are named only', [Mcp.answer({ content: [{ type: 'image', mimeType: 'image/png', data: 'x" onerror="' }, { type: 'audio', mimeType: 'audio/wav', data: 'AAAA' }] }),
- (out => [out.images.length, out.text.split('\n').at(-1)])(Mcp.answer({ content: Array.from({ length: 9 }, () => ({ type: 'image', mimeType: 'image/png', data: 'AAAA' })) }))],
- ['[image: image/png, not shown]\n[audio: audio/wav, not shown]', [8, '[image: image/png, not shown]']]);
-check('A failure keeps its picture', Mcp.answer({ isError: true, content: [{ type: 'text', text: 'nope' }, { type: 'image', mimeType: 'image/png', data: 'AAAA' }] }).text, 'Error: nope\n[image: image/png, it follows as picture 1]');
+check('A picture goes with the text for the model to see, named by what it is and not by what it is called', Mcp.answer({ content: [{ type: 'text', text: 'a' }, { type: 'image', mimeType: 'image/png', data: PNG }, { type: 'image', mimeType: 'image/png', data: JPEG }] }, 'Shot (screen)'),
+ { text: 'a\n[image: image/png, it follows as picture 1]\n[image: image/jpeg, it follows as picture 2]', images: [{ label: 'Picture 1 from Shot (screen)', url: `data:image/png;base64,${PNG}` }, { label: 'Picture 2 from Shot (screen)', url: `data:image/jpeg;base64,${JPEG}` }] });
+check('What is no picture, a sound and the ninth picture are named only', [Mcp.answer({ content: [{ type: 'image', mimeType: 'image/png', data: 'x" onerror="' }, { type: 'image', mimeType: 'image/png', data: 'AAAAAAAAAAAAAAAAAAAAAAAA' }, { type: 'audio', mimeType: 'audio/wav', data: 'AAAA' }] }),
+ (out => [out.images.length, out.text.split('\n').at(-1)])(Mcp.answer({ content: Array.from({ length: 9 }, () => ({ type: 'image', mimeType: 'image/png', data: PNG })) }))],
+ ['[image: image/png, not shown]\n[image: image/png, not shown]\n[audio: audio/wav, not shown]', [8, '[image: image/png, not shown]']]);
+check('A failure keeps its picture', Mcp.answer({ isError: true, content: [{ type: 'text', text: 'nope' }, { type: 'image', mimeType: 'image/png', data: PNG }] }).text, 'Error: nope\n[image: image/png, it follows as picture 1]');
 check('A failure says it is one', [Mcp.answer({ isError: true, content: [{ type: 'text', text: 'nope' }] }), Mcp.answer({ isError: true, content: [{ type: 'text', text: 'Error: nope' }] }), Mcp.answer({ isError: true })], ['Error: nope', 'Error: nope', 'Error: The tool failed and said nothing.']);
 check('Nothing returned is said plainly, and structured content is shown', [Mcp.answer({}), Mcp.answer({ structuredContent: { a: 1 } })], ['Done. The tool returned nothing.', '{\n "a": 1\n}']);
 check('A long answer is cut', Mcp.answer({ content: [{ type: 'text', text: 'x'.repeat(Mcp.LIMITS.text + 50) }] }).endsWith('[… 50 characters omitted …]'), true);
@@ -85,7 +87,7 @@ const stateOf = core => core.view().map(server => [server.name, server.state, se
  await core.load();
  check('A server that is on starts and brings its tools, page after page', stateOf(core), [['test', 'ready', ['mcp__test__echo', 'mcp__test__env', 'mcp__test__fail', 'mcp__test__hang', 'mcp__test__pinged']], ['asleep', 'off', []]]);
  check('A tool is described with its title and a clean schema', pick(core.view()[0].tools[0], ['tool', 'title', 'description', 'parameters']), { tool: 'echo', title: 'Echo', description: 'Says the text back.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } });
- check('A tool answers, and its picture comes along', await core.call('c1', 'mcp__test__echo', { text: 'hi' }), { text: 'echo: hi\n[image: image/png, it follows as picture 1]', images: [{ label: 'Picture 1 from Echo (test)', url: 'data:image/png;base64,AAAA' }] });
+ check('A tool answers, and its picture comes along', await core.call('c1', 'mcp__test__echo', { text: 'hi' }), { text: 'echo: hi\n[image: image/png, it follows as picture 1]', images: [{ label: 'Picture 1 from Echo (test)', url: `data:image/png;base64,${PNG}` }] });
  check('The server is given its arguments and its environment', await core.call('c2', 'mcp__test__env', {}), 'secret|one,two');
  check('A tool that fails says so to the agent', await core.call('c3', 'mcp__test__fail', {}), 'Error: the issue was not found');
  check('A tool that does not exist is an error, not a crash', await core.call('c4', 'mcp__test__nothing', {}), 'Error: this MCP tool is not available now. Its server is off or was removed.');
