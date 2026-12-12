@@ -102,6 +102,11 @@ module.exports = check => {
  check('sv: «till fredag» is the day it is due', pick('rapport till fredag viktigt'), { title: 'Rapport', kind: 'task', date: '2026-11-27', priority: 2 });
  check('sv: a tag and how much it matters', pick('rapport !! #jobb'), { title: 'Rapport', kind: 'task', tag: 'jobb', priority: 2 });
  check('sv: no day, no time', pick('köpa kattmat'), { title: 'Köpa kattmat', kind: 'task' });
+ check('sv: kvart över 8', pick('frukost kvart över 8 i morgon'), { title: 'Frukost', kind: 'event', date: '2026-11-25', time: '08:15', dur: 60 });
+ check('sv: kvart i 8', pick('ring Per kl kvart i 8 i morgon'), { title: 'Ring Per', kind: 'task', date: '2026-11-25', time: '07:45' });
+ check('sv: tio över 9 på kvällen', pick('film tio över 9 på kvällen'), { title: 'Film', kind: 'task', date: '2026-11-24', time: '21:10' });
+ check('sv: fredag nästa vecka', pick('möte fredag nästa vecka kl 10'), { title: 'Möte', kind: 'event', date: '2026-12-04', time: '10:00', dur: 60 });
+ check('sv: på tisdag nästa vecka', pick('lämna bilen på tisdag nästa vecka'), { title: 'Lämna bilen', kind: 'task', date: '2026-12-01' });
  // Little words Swedish shares with others are read only among Swedish ones, or while the app speaks Swedish.
  check('sv: «den 28» is not read in a text with no sign of Swedish', pick('betala hyran den 28'), { title: 'Betala hyran den 28', kind: 'task' });
  globalThis.I18n = { lang: 'sv' };

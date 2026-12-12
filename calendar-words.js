@@ -72,7 +72,7 @@ const UK_WORDS = /(?<![\p{L}])(?:з|із|від|вечора|ранку|нага
 
 // Signs of Swedish in a text: its little words («i», «om», «den», «em») are words of other languages too, so they are
 // read only among Swedish letters or words, or while the app speaks Swedish.
-const SV_WORDS = /(?<![\p{L}])(?:kl|klockan|idag|imorgon|ikväll|varje|varannan|nästa|och|på|från|påminn|påminnelse|möte|timm(?:e|ar)|minuter|veck(?:a|or)|(?:mån|tis|ons|tors|fre|lör|sön)dag\p{L}*|morgon|halv|januari|februari|maj|juni|juli|augusti|oktober)(?![\p{L}])|\d:[ea](?![\p{L}])/iu;
+const SV_WORDS = /(?<![\p{L}])(?:kl|klockan|idag|imorgon|ikväll|varje|varannan|nästa|och|på|från|påminn|påminnelse|möte|timm(?:e|ar)|minuter|veck(?:a|or)|(?:mån|tis|ons|tors|fre|lör|sön)dag\p{L}*|morgon|halv|kvart|januari|februari|maj|juni|juli|augusti|oktober)(?![\p{L}])|\d:[ea](?![\p{L}])/iu;
 
 const L = '\\p{L}';
 const B = `(?<![${L}\\p{N}])`, E = `(?![${L}\\p{N}])`;
@@ -326,7 +326,7 @@ function read(text, { now = Date.now() } = {}) {
   }
  }
  // «в пятницу», «on friday», «next friday», «в следующий вторник», «venerdì», «vendredi prochain», «na próxima sexta».
- if (!out.date) take(`${B}(?:(?:в|во|у|on|this|этот|эту|в эту|в этот|цього|цієї|цю|цей|у цю|у цей|в цю|в цей|na|no|nesta|neste|esta|este|på|nu på)\\s+)?(?:(следующ\\p{L}*|наступн\\p{L}*|next|prossim[oa]|prochain|pr[óo]xim[oa]|nästa)\\s+)?(${weekdayWord})(?:\\s+(prossim[oa]|prochain|pr[óo]xim[oa]|que vem))?${E}`, 'date', match => {
+ if (!out.date) take(`${B}(?:(?:в|во|у|on|this|этот|эту|в эту|в этот|цього|цієї|цю|цей|у цю|у цей|в цю|в цей|na|no|nesta|neste|esta|este|på|nu på)\\s+)?(?:(следующ\\p{L}*|наступн\\p{L}*|next|prossim[oa]|prochain|pr[óo]xim[oa]|nästa)\\s+)?(${weekdayWord})(?:\\s+(prossim[oa]|prochain|pr[óo]xim[oa]|que vem|nästa vecka|i nästa vecka))?${E}`, 'date', match => {
   const k = dayIndex(match[2]);
   if (k < 0) return false;
   let shift = (k - weekday(todayDay) + 7) % 7;
@@ -359,6 +359,14 @@ function read(text, { now = Date.now() } = {}) {
   const time = clock(match[1], 0, match[2]);
   if (!time) return false;
   out.time = Core.timeKey(time);
+ });
+ // Swedish «kvart över 8» is 8:15, «kvart i 8» 7:45; «fem», «tio» and «tjugo» go the same way.
+ if (!out.time) take(`${B}(?:(?:kl\\.?|klockan|vid)\\s*)?(fem|tio|kvart|tjugo)\\s+(över|i)\\s+(\\d{1,2})${MARK}${E}`, 'time', match => {
+  const time = clock(match[3], 0, match[4]);
+  if (!time) return false;
+  const minutes = { fem: 5, tio: 10, kvart: 15, tjugo: 20 }[match[1].toLowerCase()];
+  const at = (time.h * 60 + (match[2].toLowerCase() === 'i' ? -minutes : minutes) + 1440) % 1440;
+  out.time = Core.timeKey({ h: Math.floor(at / 60), mi: at % 60 });
  });
  // Swedish «halv 8» is half past seven.
  if (!out.time) take(`${B}(?:(?:kl\\.?|klockan|vid)\\s*)?halv\\s+(\\d{1,2})${MARK}${E}`, 'time', match => {
