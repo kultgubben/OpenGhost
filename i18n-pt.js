@@ -304,6 +304,7 @@ window.I18nMore.pt = {
  'lang.pt': 'Português',
  'lang.ru': 'Russo',
  'lang.uk': 'Ucraniano',
+ 'lang.sv': 'Sueco',
  'lang.zh': 'Chinês',
  'settings.about': 'Sobre',
  'about.text': 'Um aplicativo desktop para conversar e trabalhar com modelos de IA: um agente para seus arquivos e comandos, com navegador próprio.',

@@ -300,6 +300,7 @@
  'lang.pt': 'Portoghese',
  'lang.ru': 'Russo',
  'lang.uk': 'Ucraino',
+ 'lang.sv': 'Svedese',
  'lang.zh': 'Cinese',
  'settings.about': 'Informazioni',
  'about.text': 'Un’app desktop per chattare e lavorare con i modelli di IA: un agente per i tuoi file e i tuoi comandi, con un browser tutto suo.',

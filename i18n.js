@@ -304,6 +304,7 @@ const STRINGS = {
   'lang.pt': 'Portuguese',
   'lang.ru': 'Russian',
   'lang.uk': 'Ukrainian',
+  'lang.sv': 'Swedish',
   'lang.zh': 'Chinese',
   'settings.about': 'About',
   'about.text': 'A desktop app for chatting and working with AI models: an agent for your files and commands, with a browser of its own.',
