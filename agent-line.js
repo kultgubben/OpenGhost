@@ -85,7 +85,8 @@ function deed(name, args = {}, cwd = '', apart = null) {
   case 'wait_agent': return say('helpers');
   case 'send_message': return say('tellHelper', quote(args.target));
   case 'interrupt_agent': return say('stopHelper', quote(args.target));
-  default: return null;
+  // A tool of one of the user's MCP servers, by the name its server gives it.
+  default: return window.Mcp?.is(name) ? say('mcp', (about => about.title || about.tool)(window.Mcp.about(name))) : null;
  }
 }
 

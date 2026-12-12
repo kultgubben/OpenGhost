@@ -21,6 +21,7 @@ const Skills = require('./skills');
 const Update = require('./update');
 const Pictures = require('./pictures');
 const Rules = require('./rules');
+const Mcp = require('./mcp');
 
 const APP_ID = 'com.openghost.app';
 const ROOT = path.join(__dirname, '..');
@@ -481,6 +482,8 @@ if (process.argv.includes('--create-shortcut')) {
   });
   // A new version of the app (desktop/update.js), put in only while no agent works, here or in the quick chat.
   Update.setup({ fromApp, window: () => win, busy: () => working || Quick.working });
+  // The user's MCP servers (desktop/mcp.js): started with the app, so their tools are there for the first message.
+  Mcp.setup({ fromApp });
   if (!Quick.startHidden) showMain();
  });
  app.on('window-all-closed', () => { if (!Quick.on && !Routines.alive && !Calendar.alive) app.quit(); });

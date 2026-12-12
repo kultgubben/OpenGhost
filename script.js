@@ -51,6 +51,8 @@ LinkChip.watch(thread);
 const settings = new Settings(document.querySelector('.settings'));
 new GeneralSettings({ root: document.querySelector('#settings-general'), context: UserContext });
 new MemorySettings({ root: document.querySelector('#settings-memory'), memory: Memory });
+// Settings → MCP (settings-mcp.js): the user's MCP servers. The quick chat's window has no settings.
+if (document.querySelector('#settings-mcp') && window.Mcp) new McpSettings({ root: document.querySelector('#settings-mcp'), mcp: Mcp });
 new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions });
 new NotifySettings({ root: document.querySelector('#settings-notifications') });
 // A pill in the chat that says what the agent remembered opens the memory itself.

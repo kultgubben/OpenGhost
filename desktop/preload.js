@@ -148,6 +148,17 @@ contextBridge.exposeInMainWorld('openghost', {
   install: () => ipcRenderer.invoke('update:install'),
   onState: callback => ipcRenderer.on('update:state', (event, view) => callback(view)),
  },
+ // The user's MCP servers (desktop/mcp.js): the list with each one's state and tools, changes to it, and a tool's call.
+ mcp: {
+  list: () => ipcRenderer.invoke('mcp:list'),
+  add: text => ipcRenderer.invoke('mcp:add', text),
+  update: (id, patch) => ipcRenderer.invoke('mcp:update', id, patch),
+  remove: id => ipcRenderer.invoke('mcp:remove', id),
+  restart: id => ipcRenderer.invoke('mcp:restart', id),
+  call: (callId, name, args) => ipcRenderer.invoke('mcp:call', callId, name, args),
+  cancel: callId => ipcRenderer.invoke('mcp:cancel', callId),
+  onChange: callback => ipcRenderer.on('mcp:changed', (event, view) => callback(view)),
+ },
  // The language the page speaks, for what the main process itself puts on screen; and what the About page shows.
  // `hold`: the window keeps a picture of itself while the page is read anew; `shown`: the new page is on screen.
  lang: { set: next => ipcRenderer.invoke('lang:set', next), hold: () => ipcRenderer.invoke('lang:hold'), shown: () => ipcRenderer.send('lang:shown') },

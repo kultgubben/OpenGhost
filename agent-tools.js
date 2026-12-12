@@ -872,6 +872,8 @@ function approvalRule(name, args, { cwd = '', apart = null, panel = null } = {})
   return !/^(?:[a-z][\w+.-]*:|[\\/])/i.test(text);
  };
  if (ALWAYS_READ.has(name)) return rule();
+ // A tool of an MCP server: allowed as that one tool, whatever it is given.
+ if (window.Mcp?.is(name)) return rule();
  if (name === SHELL.tool) return typeof args.command === 'string' && args.command.trim() ? exact(args.command) : null;
  if (name === 'git') return Array.isArray(args.args) || typeof args.args === 'string' ? exact(args.args) : null;
  if (name === 'write_file' || name === 'edit_file' || (name === 'browser_screenshot' && args.save_to !== undefined)) {
@@ -949,7 +951,14 @@ function describe(name, args, cwd, apart = null, panel = null) {
   case 'browser_type': return { kind: 'web', title: I18n.t('approve.type'), effect: 'online', places: [], quote: `“${String(args.text ?? '')}”${refs[args.ref] ? ` into ${refs[args.ref]}` : ''}${args.submit ? ', then Enter' : ''}` };
   case 'browser_select': return { kind: 'web', title: I18n.t('approve.choose'), effect: 'online', places: [], quote: `“${String(args.option ?? '')}” in ${refs[args.ref] || `[${args.ref}]`}` };
   case 'browser_press': return { kind: 'web', title: I18n.t('approve.press'), effect: 'online', places: [], quote: String(args.key || '') };
-  default: return { kind: 'command', title: name, effect: 'run', places: [], code: JSON.stringify(args), reveal: 'command' };
+  default: {
+   // A tool of one of the user's MCP servers: which tool of which server, and what it is given.
+   if (window.Mcp?.is(name)) {
+    const about = window.Mcp.about(name);
+    return { kind: 'command', title: I18n.t('approve.mcp', { tool: about.title || about.tool, server: about.server }), effect: 'run', places: [], code: JSON.stringify(args ?? {}, null, 1), reveal: 'command' };
+   }
+   return { kind: 'command', title: name, effect: 'run', places: [], code: JSON.stringify(args), reveal: 'command' };
+  }
  }
 }
 
@@ -1229,13 +1238,21 @@ async function browser(name, args, id, cwd, apart, panel = null) {
 }
 
 let env = null;
+const OWN = (window.openghost?.quick ? SCHEMAS.filter(tool => !tool.function.name.startsWith('browser_')) : SCHEMAS).filter(tool => tool.function.name !== 'calendar' || !!window.openghost?.calendar);
+let joined = { extra: null, all: OWN };
 
 window.AgentTools = {
  runs,
  available: !!bridge,
  // The quick chat's window has no built-in browser, so its agent is given no tools for one.
  // The calendar's tool only where the app keeps a calendar (desktop/calendar.js).
- schemas: (window.openghost?.quick ? SCHEMAS.filter(tool => !tool.function.name.startsWith('browser_')) : SCHEMAS).filter(tool => tool.function.name !== 'calendar' || !!window.openghost?.calendar),
+ // With them, the tools of the user's MCP servers that run now (mcp.js). The list stays the same one until they change.
+ get schemas() {
+  const extra = bridge && window.Mcp ? window.Mcp.schemas : [];
+  if (!extra.length) return OWN;
+  if (joined.extra !== extra) joined = { extra, all: [...OWN, ...extra] };
+  return joined.all;
+ },
  modes: MODES,
  needsApproval,
  approvalRule,
@@ -1275,11 +1292,13 @@ window.AgentTools = {
   if (name.startsWith('browser_')) return browser(name, args, id, cwd, apart, panel);
   if (name === 'web_search') return search(args.query, id, cwd);
   if (name === 'find_media') return media(args, id, cwd);
+  if (window.Mcp?.is(name)) return window.Mcp.call(id, name, args);
   const result = await bridge.run(id, name, args, cwd);
   return name === 'fetch_url' ? page(result, args.start) : format(name, args, result);
  },
  cancel(id) {
   bridge?.cancel(id);
+  window.Mcp?.cancel(id);
   // A browser step still waiting for its turn at the keyboard does not start.
   if (window.BrowserPanel?.cancel) window.BrowserPanel.cancel(id);
   else window.browserPanel?.cancel(id);
