@@ -73,6 +73,31 @@ check('Outside the app the browser\'s languages are asked', start({ desktop: fal
  check('Swedish is offered among the languages', english.languages.some(each => each.code === 'sv' && each.name === 'Svenska'), true);
 }
 
+// The menu at the top of the screen on macOS (desktop/app-menu.js), in the words of desktop/lang.js.
+{
+ const Module = require('node:module');
+ const load = Module._load;
+ const home = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'og-lang-'));
+ Module._load = (request, ...rest) => request === 'electron' ? { app: { getPath: () => home } } : load(request, ...rest);
+ const Lang = require(path.join(__dirname, '..', 'desktop', 'lang.js'));
+ Module._load = load;
+ const { template } = require(path.join(__dirname, '..', 'desktop', 'app-menu.js'));
+ const lines = menu => menu.submenu.filter(item => item.role).map(item => [item.role, item.label]);
+ const english = template(Lang.t, 'OpenGhost');
+ check('The menu keeps the system\'s own roles, so its keys work', english.map(menu => menu.submenu.filter(item => item.role).map(item => item.role)),
+  [['about', 'services', 'hide', 'hideOthers', 'unhide', 'quit'], ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'], ['minimize', 'zoom', 'front']]);
+ check('In English it reads as macOS has it', [english.map(menu => menu.label), lines(english[0])[0], lines(english[0]).at(-1)], [['OpenGhost', 'Edit', 'Window'], ['about', 'About OpenGhost'], ['quit', 'Quit OpenGhost']]);
+ Lang.set('sv');
+ const swedish = template(Lang.t, 'OpenGhost');
+ check('In Swedish every line is Swedish', [swedish.map(menu => menu.label), ...swedish.map(lines)],
+  [['OpenGhost', 'Redigera', 'Fönster'],
+   [['about', 'Om OpenGhost'], ['services', 'Tjänster'], ['hide', 'Göm OpenGhost'], ['hideOthers', 'Göm övriga'], ['unhide', 'Visa alla'], ['quit', 'Avsluta OpenGhost']],
+   [['undo', 'Ångra'], ['redo', 'Gör om'], ['cut', 'Klipp ut'], ['copy', 'Kopiera'], ['paste', 'Klistra in'], ['pasteAndMatchStyle', 'Klistra in och matcha stil'], ['delete', 'Radera'], ['selectAll', 'Markera allt']],
+   [['minimize', 'Minimera'], ['zoom', 'Zooma'], ['front', 'Lägg alla överst']]]);
+ Lang.set('fr');
+ check('A language without the menu\'s words shows them in English', template(Lang.t, 'OpenGhost')[1].label, 'Edit');
+}
+
 const failed = results.filter(item => !item.pass);
 for (const item of results) console.log(`${item.pass ? 'ok  ' : 'FAIL'} ${item.name}${item.pass ? '' : `\n     got      ${JSON.stringify(item.actual)}\n     expected ${JSON.stringify(item.expected)}`}`);
 console.log(`\n${results.length - failed.length} of ${results.length} passed`);

@@ -14,6 +14,10 @@ const STRINGS = {
   'menu.cut': 'Cut', 'menu.copy': 'Copy', 'menu.paste': 'Paste', 'menu.selectAll': 'Select all',
   'menu.back': 'Back', 'menu.forward': 'Forward', 'menu.reload': 'Reload', 'menu.inspect': 'Inspect',
   'cal.now': 'Now', 'cal.in': 'In {n} min', 'cal.inHours': 'In {n} h', 'cal.today': 'Today', 'cal.tomorrow': 'Tomorrow', 'cal.allDay': 'All day',
+  // The menu at the top of the screen on macOS (app-menu.js). A language without these words shows them in English.
+  'app.about': 'About {name}', 'app.services': 'Services', 'app.hide': 'Hide {name}', 'app.hideOthers': 'Hide Others', 'app.showAll': 'Show All', 'app.quit': 'Quit {name}',
+  'app.edit': 'Edit', 'app.undo': 'Undo', 'app.redo': 'Redo', 'app.pasteStyle': 'Paste and Match Style', 'app.delete': 'Delete',
+  'app.window': 'Window', 'app.minimize': 'Minimize', 'app.zoom': 'Zoom', 'app.front': 'Bring All to Front',
  },
  sv: {
   'tray.open': 'Öppna OpenGhost', 'tray.quick': 'Snabbchatt', 'tray.quit': 'Avsluta OpenGhost',
@@ -21,6 +25,9 @@ const STRINGS = {
   'menu.cut': 'Klipp ut', 'menu.copy': 'Kopiera', 'menu.paste': 'Klistra in', 'menu.selectAll': 'Markera allt',
   'menu.back': 'Bakåt', 'menu.forward': 'Framåt', 'menu.reload': 'Läs in igen', 'menu.inspect': 'Granska',
   'cal.now': 'Nu', 'cal.in': 'Om {n} min', 'cal.inHours': 'Om {n} h', 'cal.today': 'I dag', 'cal.tomorrow': 'I morgon', 'cal.allDay': 'Hela dagen',
+  'app.about': 'Om {name}', 'app.services': 'Tjänster', 'app.hide': 'Göm {name}', 'app.hideOthers': 'Göm övriga', 'app.showAll': 'Visa alla', 'app.quit': 'Avsluta {name}',
+  'app.edit': 'Redigera', 'app.undo': 'Ångra', 'app.redo': 'Gör om', 'app.pasteStyle': 'Klistra in och matcha stil', 'app.delete': 'Radera',
+  'app.window': 'Fönster', 'app.minimize': 'Minimera', 'app.zoom': 'Zooma', 'app.front': 'Lägg alla överst',
  },
  it: {
   'tray.open': 'Apri OpenGhost', 'tray.quick': 'Chat rapida', 'tray.quit': 'Esci da OpenGhost',

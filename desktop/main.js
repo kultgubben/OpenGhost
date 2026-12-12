@@ -12,6 +12,7 @@ const Proof = require('./proof');
 const Size = require('./size');
 const Quick = require('./quick');
 const Lang = require('./lang');
+const AppMenu = require('./app-menu');
 const LangVeil = require('./lang-veil');
 const Reveal = require('./reveal');
 const Notify = require('./notify');
@@ -56,8 +57,9 @@ const SOURCE = process.platform === 'win32' && !app.isPackaged && path.basename(
 if (SOURCE) app.setToastActivatorCLSID(SOURCE.clsid);
 // Windows and Linux show no menu bar: copying, pasting and undo work in the page by themselves. macOS delivers Cmd+C, Cmd+V,
 // Cmd+A, Cmd+Z, Cmd+Q, Cmd+H and Cmd+M only through the menu at the top of the screen, so there the app keeps the standard
-// app, edit and window menus.
-Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
+// app, edit and window menus, named in the app's language (app-menu.js) and named anew when that changes.
+const setAppMenu = () => Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(AppMenu.template(Lang.t, app.name)) : null);
+setAppMenu();
 
 const themeFile = () => path.join(app.getPath('userData'), 'theme.json');
 
@@ -319,7 +321,7 @@ ipcMain.handle('access:open', event => { if (fromApp(event) && process.platform 
 
 // The language the page speaks: the tray and the browser's menu follow it, and the quick chat's window is read anew.
 ipcMain.handle('lang:set', (event, next) => {
- if (fromApp(event) && Lang.set(next)) Quick.relabel();
+ if (fromApp(event) && Lang.set(next)) { Quick.relabel(); setAppMenu(); }
 });
 // The page read anew in another language comes up under a picture of the window as it was (lang-veil.js).
 ipcMain.handle('lang:hold', async event => {
@@ -484,6 +486,7 @@ if (process.argv.includes('--create-shortcut')) {
    open: place => showMain(main => main.webContents.send('calendar:open', place)), words: card => calendarWords(card),
   });
   Lang.load();
+  setAppMenu();
   Browser.setup();
   Keys.load();
   Quick.setup({
