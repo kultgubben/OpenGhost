@@ -1230,7 +1230,7 @@
  'cal.empty.tasks': 'Inga uppgifter',
  'cal.quick.placeholder': 'Lunch med Anna i morgon kl. 13:00',
  'cal.quick.label': 'Ny post',
- 'cal.quick.hint': 'Skriv med vanliga ord: ”call mum friday 18:00”, ”gym every monday”, ”report !! #work” (engelska ord)',
+ 'cal.quick.hint': 'Skriv med vanliga ord: ”ring mamma fredag 18:00”, ”gym varje måndag”, ”rapport !! #jobb”',
  'cal.kind.event': 'Aktivitet',
  'cal.kind.task': 'Uppgift',
  'cal.card.title': 'Titel',

@@ -75,4 +75,39 @@ module.exports = check => {
  check('Russian «2 грудки» is no month', pick('купить 2 грудки'), { title: 'Купить 2 грудки', kind: 'task' });
  // Marks for the field.
  check('Spans mark what was read', W.read('завтра в 9 пробежка', { now }).spans.map(s => s.what), ['date', 'time']);
+ // Swedish.
+ check('sv: i morgon kl 9', pick('möte i morgon kl 9'), { title: 'Möte', kind: 'event', date: '2026-11-25', time: '09:00', dur: 60 });
+ check('sv: på fredag kl 14', pick('tandläkare på fredag kl 14'), { title: 'Tandläkare', kind: 'event', date: '2026-11-27', time: '14:00', dur: 60 });
+ check('sv: a weekday with no little word', pick('ring mamma fredag 18:00'), { title: 'Ring mamma', kind: 'task', date: '2026-11-27', time: '18:00' });
+ check('sv: nästa fredag, and «kl 8.10» is a time', pick('flyg nästa fredag kl 8.10 påminn mig 1 timme innan'), { title: 'Flyg', kind: 'event', date: '2026-12-04', time: '08:10', dur: 60, remind: 60 });
+ check('sv: ikväll', pick('middag med Anna ikväll'), { title: 'Middag med Anna', kind: 'event', date: '2026-11-24', time: '19:00', dur: 60 });
+ check('sv: i övermorgon', pick('bio i övermorgon kl 20'), { title: 'Bio', kind: 'task', date: '2026-11-26', time: '20:00' });
+ check('sv: i morgon bitti', pick('löpning i morgon bitti'), { title: 'Löpning', kind: 'task', date: '2026-11-25', time: '09:00' });
+ check('sv: halv 8 is 7:30', pick('frukost halv 8 i morgon'), { title: 'Frukost', kind: 'event', date: '2026-11-25', time: '07:30', dur: 60 });
+ check('sv: kl 7 på kvällen', pick('middag kl 7 på kvällen'), { title: 'Middag', kind: 'event', date: '2026-11-24', time: '19:00', dur: 60 });
+ check('sv: från … till', pick('möte från 10 till 11:30 på torsdag'), { title: 'Möte', kind: 'event', date: '2026-11-26', time: '10:00', dur: 90 });
+ check('sv: how long', pick('möte imorgon kl. 9.30 i 45 minuter'), { title: 'Möte', kind: 'event', date: '2026-11-25', time: '09:30', dur: 45 });
+ check('sv: om 2 timmar', pick('kolla ugnen om 2 timmar'), { title: 'Kolla ugnen', kind: 'task', date: '2026-11-24', time: '17:40' });
+ check('sv: om en halvtimme', pick('ring banken om en halvtimme'), { title: 'Ring banken', kind: 'task', date: '2026-11-24', time: '16:10' });
+ check('sv: varje måndag', pick('gym varje måndag'), { title: 'Gym', kind: 'task', date: '2026-11-30', rule: { freq: 'weekly', byday: [{ n: 0, day: 1 }] } });
+ check('sv: på måndagar och onsdagar', pick('simning på måndagar och onsdagar kl 19'), { title: 'Simning', kind: 'task', date: '2026-11-25', time: '19:00', rule: { freq: 'weekly', byday: [{ n: 0, day: 1 }, { n: 0, day: 3 }] } });
+ check('sv: varje dag', pick('träna varje dag kl 7'), { title: 'Träna', kind: 'task', date: '2026-11-25', time: '07:00', rule: { freq: 'daily' } });
+ check('sv: på vardagar', pick('avstämning på vardagar kl 9:15 i 15 min'), { title: 'Avstämning', kind: 'event', date: '2026-11-25', time: '09:15', dur: 15, rule: { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) } });
+ check('sv: varannan vecka', pick('städa varannan vecka'), { title: 'Städa', kind: 'task', date: '2026-11-24', rule: { freq: 'weekly', interval: 2 } });
+ check('sv: var 3:e dag', pick('tvätta var 3:e dag'), { title: 'Tvätta', kind: 'task', date: '2026-11-24', rule: { freq: 'daily', interval: 3 } });
+ check('sv: a date by its month', pick('födelsedag Lisa 3 december'), { title: 'Födelsedag Lisa', kind: 'task', date: '2026-12-03' });
+ check('sv: den 25:e mars, passed this year', pick('semester den 25:e mars'), { title: 'Semester', kind: 'task', date: '2027-03-25' });
+ check('sv: maj', pick('hämta paket 1 maj'), { title: 'Hämta paket', kind: 'task', date: '2027-05-01' });
+ check('sv: hela dagen', pick('flytt 5 december hela dagen'), { title: 'Flytt', kind: 'event', date: '2026-12-05' });
+ check('sv: «till fredag» is the day it is due', pick('rapport till fredag viktigt'), { title: 'Rapport', kind: 'task', date: '2026-11-27', priority: 2 });
+ check('sv: a tag and how much it matters', pick('rapport !! #jobb'), { title: 'Rapport', kind: 'task', tag: 'jobb', priority: 2 });
+ check('sv: no day, no time', pick('köpa kattmat'), { title: 'Köpa kattmat', kind: 'task' });
+ // Little words Swedish shares with others are read only among Swedish ones, or while the app speaks Swedish.
+ check('sv: «den 28» is not read in a text with no sign of Swedish', pick('betala hyran den 28'), { title: 'Betala hyran den 28', kind: 'task' });
+ globalThis.I18n = { lang: 'sv' };
+ check('sv: «den 28» is read while the app speaks Swedish', pick('betala hyran den 28'), { title: 'Betala hyran', kind: 'task', date: '2026-11-28' });
+ delete globalThis.I18n;
+ check('sv: an English «den» stays in the title', pick('clean the den tomorrow'), { title: 'Clean the den', kind: 'task', date: '2026-11-25' });
+ check('sv: Portuguese «em» after a time is not «e.m.»', pick('reunião amanhã às 9 em casa'), { title: 'Reunião em casa', kind: 'event', date: '2026-11-25', time: '09:00', dur: 60 });
+ check('sv: a date with a dot is still a date elsewhere', pick('отпуск 10.03'), { title: 'Отпуск', kind: 'task', date: '2027-03-10' });
 };
